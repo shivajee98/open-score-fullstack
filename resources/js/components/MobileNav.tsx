@@ -1,0 +1,130 @@
+import { useState, useEffect } from 'react';
+import { useRouter, usePathname, useSearchParams } from "@/lib/next-compat";
+import { Link } from "@/lib/next-compat";
+import { LayoutDashboard, Wallet, User, Zap, CreditCard, QrCode, History, Landmark } from 'lucide-react';
+import { apiFetch } from '@/lib/api';
+
+export default function MobileNav() {
+    const pathname = usePathname();
+    const [user, setUser] = useState<any>(null);
+    const [activeLoanId, setActiveLoanId] = useState<string | null>(null);
+    const [hasActiveLoan, setHasActiveLoan] = useState(false);
+
+    useEffect(() => {
+        const u = JSON.parse(localStorage.getItem('user') || '{}');
+        setUser(u);
+    }, [pathname]);
+
+    useEffect(() => {
+        if (user?.role === 'CUSTOMER') {
+            apiFetch('/loans').then((data: any) => {
+                const loans = Array.isArray(data) ? data : (data?.data || []);
+                const activeLoans = loans?.filter((l: any) => {
+                    if (l.status !== 'DISBURSED') return false;
+                    const principal = Number(l.amount);
+                    const processingFee = principal === 10000 ? 0 : 1200;
+                    const loginFee = principal === 10000 ? 300 : 200;
+                    const fieldKycFee = principal === 10000 ? 500 : 600;
+                    const gst = Math.round(principal * 0.18);
+                    const totalPayable = principal + processingFee + loginFee + fieldKycFee + gst;
+                    return Number(l.paid_amount || 0) < totalPayable;
+                });
+
+                setHasActiveLoan(activeLoans?.length > 0);
+                if (activeLoans?.length === 1) {
+                    setActiveLoanId(activeLoans[0].id);
+                } else {
+                    setActiveLoanId(null);
+                }
+            }).catch(() => { });
+        }
+    }, [user]);
+
+    // Only show on main app routes
+    const baseRole = pathname.split('/')[1];
+    if (!['admin', 'merchant', 'customer'].includes(baseRole)) return null;
+
+    const isMerchant = user?.role === 'MERCHANT';
+    const isAdmin = user?.role === 'ADMIN';
+
+    return (
+        <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-lg border-t border-slate-200 p-1.5 md:hidden z-50 flex justify-around items-center pb-safe ring-1 ring-slate-900/5 shadow-[0_-8px_30px_rgb(0,0,0,0.04)]">
+            <Link href={isAdmin ? "/admin" : "/customer"} prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer' || pathname === '/admin' ? (isMerchant ? 'text-emerald-600 bg-emerald-50' : 'text-blue-600 bg-blue-50') : 'text-slate-400 hover:text-slate-600'}`}>
+                <LayoutDashboard size={20} className={pathname === '/customer' || pathname === '/admin' ? 'scale-110' : ''} strokeWidth={pathname === '/customer' || pathname === '/admin' ? 3 : 2} />
+                <span className="text-[8px] font-black uppercase tracking-widest">Home</span>
+            </Link>
+
+            {isMerchant ? (
+                <>
+                    <Link href="/customer/qr" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/qr' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400'}`}>
+                        <QrCode size={20} className={pathname === '/customer/qr' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/qr' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">My QR</span>
+                    </Link>
+                    <Link href="/customer/transactions" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/transactions' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400'}`}>
+                        <Wallet size={20} className={pathname === '/customer/transactions' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/transactions' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Sales</span>
+                    </Link>
+                    <Link href="/customer/payout" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/payout' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400'}`}>
+                        <Landmark size={20} className={pathname === '/customer/payout' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/payout' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Cred-out</span>
+                    </Link>
+                    <Link href="/customer/profile" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/profile' ? 'text-emerald-600 bg-emerald-50' : 'text-slate-400'}`}>
+                        <User size={20} className={pathname === '/customer/profile' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/profile' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Settings</span>
+                    </Link>
+                </>
+            ) : isAdmin ? (
+                <>
+                    <Link href="/admin/users" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/admin/users' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <User size={20} className={pathname === '/admin/users' ? 'scale-110' : ''} strokeWidth={pathname === '/admin/users' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Users</span>
+                    </Link>
+                    <Link href="/admin/payouts" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/admin/payouts' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <Landmark size={20} className={pathname === '/admin/payouts' ? 'scale-110' : ''} strokeWidth={pathname === '/admin/payouts' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Payouts</span>
+                    </Link>
+                    <Link href="/admin/qr-generator" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/admin/qr-generator' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <QrCode size={20} className={pathname === '/admin/qr-generator' ? 'scale-110' : ''} strokeWidth={pathname === '/admin/qr-generator' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">QR Code</span>
+                    </Link>
+                    <Link href="/admin/profile" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/admin/profile' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <User size={20} className={pathname === '/admin/profile' ? 'scale-110' : ''} strokeWidth={pathname === '/admin/profile' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Profile</span>
+                    </Link>
+                </>
+            ) : (
+                <>
+                    <Link href="/customer/loan" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname.includes('/customer/loan') ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <Zap size={20} className={pathname.includes('/customer/loan') ? 'scale-110' : ''} strokeWidth={pathname.includes('/customer/loan') ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Loans</span>
+                    </Link>
+
+                    <Link href="/customer/transactions" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/transactions' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <Wallet size={20} className={pathname === '/customer/transactions' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/transactions' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Wallet</span>
+                    </Link>
+                    <Link href="/customer/payout" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/payout' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <Landmark size={20} className={pathname === '/customer/payout' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/payout' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Cred-out</span>
+                    </Link>
+
+                    <Link href="/customer/loan/history" prefetch={false} className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname === '/customer/loan/history' ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}>
+                        <History size={20} className={pathname === '/customer/loan/history' ? 'scale-110' : ''} strokeWidth={pathname === '/customer/loan/history' ? 3 : 2} />
+                        <span className="text-[8px] font-black uppercase tracking-widest">Activity</span>
+                    </Link>
+
+                    {hasActiveLoan && (
+                        <Link
+                            href={activeLoanId ? `/customer/loan/status/${activeLoanId}/repayment` : "/customer/repayments"}
+                            prefetch={false}
+                            className={`flex flex-col items-center gap-1 p-1.5 min-w-[56px] rounded-xl transition-all duration-300 ${pathname.includes('/repayment') ? 'text-blue-600 bg-blue-50' : 'text-slate-400'}`}
+                        >
+                            <CreditCard size={20} className={pathname.includes('/repayment') ? 'scale-110' : ''} strokeWidth={pathname.includes('/repayment') ? 3 : 2} />
+                            <span className="text-[8px] font-black uppercase tracking-widest">Repay</span>
+                        </Link>
+                    )}
+                </>
+            )}
+        </div>
+    );
+}
